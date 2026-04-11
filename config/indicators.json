@@ -1,0 +1,39 @@
+{
+  "indicator_pools": {
+    "pool_fast_momentum": [
+      { "kind": "rsi", "length": 7 },
+      { "kind": "roc", "length": 10 },
+      { "kind": "atr", "length": 14 }
+    ],
+    "pool_long_trend": [
+      { "kind": "ema", "length": 200 },
+      { "kind": "macd", "fast": 12, "slow": 26, "signal": 9 }
+    ],
+    "pool_standard": [
+      { "kind": "ema", "length": 50 },
+      { "kind": "rsi", "length": 14 },
+      { "kind": "bbands", "length": 20, "std": 2.0 },
+      { "kind": "roc", "length": 20 },
+      { "type": "custom", "func": "bias_ema_percentile", "kwargs": { "ema_length": 200, "lookback": 252 } }
+    ]
+  },
+  
+  "routing_rules": {
+    "default": ["pool_standard"],
+    
+    "by_market": {
+      "crypto_market": ["pool_fast_momentum", "pool_standard"],
+      "a_shares_market": ["pool_standard", "pool_long_trend"]
+    },
+    
+    "by_category": {
+      "benchmarks": ["pool_long_trend", "pool_standard"],
+      "tech": ["pool_fast_momentum", "pool_standard"],
+      "m7": ["pool_fast_momentum", "pool_long_trend", "pool_standard"]
+    },
+
+    "by_ticker": {
+      "V_M7": ["pool_fast_momentum", "pool_long_trend", "pool_standard"]
+    }
+  }
+}

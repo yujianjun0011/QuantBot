@@ -1,0 +1,127 @@
+{
+  "us_market": {
+    "benchmarks": [
+      "SPY",
+      "QQQ",
+      "IWM"
+    ],
+    "traditional": [
+      "XLK",
+      "XLF",
+      "XLV",
+      "XLY",
+      "XLP",
+      "XLI",
+      "XLC",
+      "XLE",
+      "XLRE",
+      "XLB",
+      "XLU"
+    ],
+    "m7": [
+      "NVDA",
+      "MSFT",
+      "AAPL",
+      "AMZN",
+      "GOOGL",
+      "META",
+      "TSLA"
+    ],
+    "emerging_alpha": {
+      "Low_Altitude": [
+        "EH",
+        "JOBY",
+        "ACHR",
+        "EVE"
+      ],
+      "Robotics": [
+        "ISRG",
+        "TER",
+        "SYM"
+      ],
+      "Nuclear_Power": [
+        "VST",
+        "CEG",
+        "OKLO",
+        "SMR",
+        "TLN"
+      ],
+      "Smart_Medical": [
+        "GEHC",
+        "RXRX",
+        "TDOC",
+        "EXAS"
+      ],
+      "AI_Storage": [
+        "MU",
+        "STX",
+        "WDC",
+        "PSTG",
+        "NTAP"
+      ],
+      "crypto_proxies": [
+        "COIN",
+        "MSTR",
+        "CLSK",
+        "MARA",
+        "CORZ"
+      ]
+    }
+  },
+  "sg_market": {
+    "benchmarks": [
+      "^STI"
+    ],
+    "banks": [
+      "D05.SI",
+      "O39.SI",
+      "U11.SI"
+    ],
+    "reits": [
+      "C38U.SI",
+      "A17U.SI",
+      "ME8U.SI",
+      "AJBU.SI",
+      "N2IU.SI"
+    ],
+    "telecom": [
+      "Z74.SI",
+      "CC3.SI"
+    ]
+  },
+  "a_shares_market": {
+    "benchmarks": [
+      "000001.SS",
+      "399001.SZ",
+      "000300.SS"
+    ],
+    "tech": [
+      "601360.SS",
+      "002230.SZ"
+    ],
+    "consumer": [
+      "600519.SS",
+      "000858.SZ"
+    ],
+    "finance": [
+      "601318.SS",
+      "600036.SS"
+    ]
+  },
+  "hk_market": {
+    "benchmarks": [
+      "^HSI",
+      "^HSCE"
+    ],
+    "tech": [
+      "0700.HK",
+      "9988.HK",
+      "3690.HK"
+    ],
+    "finance": [
+      "0005.HK",
+      "0939.HK",
+      "1299.HK"
+    ]
+  }
+}

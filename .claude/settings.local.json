@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(sqlite3 /c/2.JJ/QuantBot/data/market_data.db \".tables\")",
+      "Bash(sqlite3 data/market_data.db \".schema\")",
+      "Bash(xargs ls:*)",
+      "Bash(grep -h \"^import\\\\|^from\" /c/2.JJ/QuantBot/skills/*.py /c/2.JJ/QuantBot/*.py)",
+      "Bash(wc -l /c/2.JJ/QuantBot/skills/*.py /c/2.JJ/QuantBot/*.py)",
+      "Bash(python -m py_compile skills/*.py refresh.py)",
+      "Bash(grep -n \"2020-01-01\\\\|/path/\\\\|C:\\\\\\\\\\\\|hardcoded\" /c/2.JJ/QuantBot/skills/*.py /c/2.JJ/QuantBot/*.py)",
+      "Bash(grep -n \"TODO\\\\|FIXME\\\\|XXX\\\\|BUG\\\\|HACK\" /c/2.JJ/QuantBot/skills/*.py /c/2.JJ/QuantBot/*.py)"
+    ]
+  }
+}
