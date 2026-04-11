@@ -71,50 +71,68 @@ def populate_symbols(conn, symbols_data):
     conn.commit()
     return [r[0] for r in records]
 
-def fetch_and_store_data(conn, tickers):
+def _fetch_range(cur, conn, ticker, start_date, end_date=None):
+    """Fetch and store data for a ticker within a date range."""
+    today = datetime.now().strftime('%Y-%m-%d')
+    if start_date > today:
+        return 0
+
+    label = f"{start_date} to {end_date}" if end_date else f"{start_date} onward"
+    print(f"  Fetching {ticker} ({label})...")
+    try:
+        t_obj = yf.Ticker(ticker)
+        kwargs = {"start": start_date, "auto_adjust": False}
+        if end_date:
+            kwargs["end"] = end_date
+        data = t_obj.history(**kwargs)
+
+        if data.empty:
+            return 0
+
+        records = []
+        for date_idx, row_data in data.iterrows():
+            date_val = date_idx.strftime('%Y-%m-%d')
+            records.append((
+                date_val,
+                ticker,
+                float(row_data['Open']),
+                float(row_data['High']),
+                float(row_data['Low']),
+                float(row_data['Close']),
+                float(row_data['Volume'])
+            ))
+
+        cur.executemany('''
+            INSERT OR REPLACE INTO daily_prices (date, ticker, open, high, low, close, volume)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        ''', records)
+        conn.commit()
+        return len(records)
+    except Exception as e:
+        print(f"  Error fetching {ticker}: {e}")
+        return 0
+
+
+def fetch_and_store_data(conn, tickers, base_start_date='2016-01-01'):
     cur = conn.cursor()
-    base_start_date = '2020-01-01'
-    
+
     for ticker in tickers:
-        cur.execute("SELECT MAX(date) FROM daily_prices WHERE ticker=?", (ticker,))
+        cur.execute("SELECT MIN(date), MAX(date) FROM daily_prices WHERE ticker=?", (ticker,))
         row = cur.fetchone()
-        start_date = row[0] if row[0] else base_start_date
-        
-        if row[0]:
-            start_dt = datetime.strptime(row[0], '%Y-%m-%d')
-            start_date = (start_dt + timedelta(days=1)).strftime('%Y-%m-%d')
-            
-        if start_date > datetime.now().strftime('%Y-%m-%d'):
+        min_date, max_date = row[0], row[1]
+
+        if not min_date:
+            # No data at all — fetch full range
+            _fetch_range(cur, conn, ticker, base_start_date)
             continue
-            
-        print(f"Fetching {ticker} from {start_date}...")
-        try:
-            t_obj = yf.Ticker(ticker)
-            data = t_obj.history(start=start_date, auto_adjust=False)
-            
-            if data.empty:
-                continue
-                
-            records = []
-            for date_idx, row_data in data.iterrows():
-                date_val = date_idx.strftime('%Y-%m-%d')
-                records.append((
-                    date_val, 
-                    ticker, 
-                    float(row_data['Open']), 
-                    float(row_data['High']), 
-                    float(row_data['Low']), 
-                    float(row_data['Close']), 
-                    float(row_data['Volume'])
-                ))
-                
-            cur.executemany('''
-                INSERT OR REPLACE INTO daily_prices (date, ticker, open, high, low, close, volume)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-            ''', records)
-            conn.commit()
-        except Exception as e:
-            print(f"Error fetching {ticker}: {e}")
+
+        # Backfill: fetch from base_start_date to earliest existing date
+        if base_start_date < min_date:
+            _fetch_range(cur, conn, ticker, base_start_date, end_date=min_date)
+
+        # Forward: fetch from latest existing date + 1 day onward
+        next_day = (datetime.strptime(max_date, '%Y-%m-%d') + timedelta(days=1)).strftime('%Y-%m-%d')
+        _fetch_range(cur, conn, ticker, next_day)
 
 if __name__ == "__main__":
     base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

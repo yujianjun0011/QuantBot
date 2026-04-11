@@ -10,6 +10,9 @@ venv/
 # Data (large SQLite DB)
 data/*.db
 
+# Generated output
+output/
+
 # IDE
 .vscode/
 .idea/

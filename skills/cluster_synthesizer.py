@@ -41,7 +41,7 @@ def synthesize_clusters(db_path):
             
         pivot_df = df.pivot(index='date', columns='ticker', values='close')
         # 增加参数以移除后续版本的 pandas warning
-        returns = pivot_df.pct_change()
+        returns = pivot_df.ffill().pct_change()
         avg_returns = returns.mean(axis=1).dropna()
         
         if avg_returns.empty:
