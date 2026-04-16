@@ -36,6 +36,7 @@ def compute_features(df):
     df = df.copy()
     df["ema200"] = df["close"].ewm(span=200, adjust=False).mean()
     df["std5"] = df["close"].rolling(window=5).std()
+    df["std5_ret"] = df["close"].pct_change().rolling(window=5).std() * 100  # 5-day std of daily returns (%)
     df["high_52w"] = df["high"].rolling(window=252, min_periods=1).max()
 
     # RSI 14
@@ -137,11 +138,20 @@ def analyze_episode(df, ep_info):
     cummax = ep["close"].cummax()
     intra_dd = ((ep["close"] - cummax) / cummax * 100).min()
 
-    # -- Volatility (5-day std) --
+    # -- Volatility (5-day std of price) --
     std5 = ep["std5"].dropna()
     min_std5 = std5.min() if len(std5) > 0 else np.nan
     max_std5 = std5.max() if len(std5) > 0 else np.nan
     avg_std5 = std5.mean() if len(std5) > 0 else np.nan
+
+    # -- 5-day std error (std of daily returns, %) --
+    std5_ret = ep["std5_ret"].dropna()
+    min_std5_ret = std5_ret.min() if len(std5_ret) > 0 else np.nan
+    max_std5_ret = std5_ret.max() if len(std5_ret) > 0 else np.nan
+    avg_std5_ret = std5_ret.mean() if len(std5_ret) > 0 else np.nan
+
+    # -- Volatility at trough (5-day std of returns) --
+    std5_ret_at_trough = ep.loc[trough_idx, "std5_ret"]
 
     # -- Momentum at trough (lowest close) --
     rsi14_at_trough = ep.loc[trough_idx, "rsi14"]
@@ -171,6 +181,10 @@ def analyze_episode(df, ep_info):
         "min_std5": round(min_std5, 2) if pd.notna(min_std5) else None,
         "max_std5": round(max_std5, 2) if pd.notna(max_std5) else None,
         "avg_std5": round(avg_std5, 2) if pd.notna(avg_std5) else None,
+        "min_std5_ret": round(min_std5_ret, 2) if pd.notna(min_std5_ret) else None,
+        "max_std5_ret": round(max_std5_ret, 2) if pd.notna(max_std5_ret) else None,
+        "avg_std5_ret": round(avg_std5_ret, 2) if pd.notna(avg_std5_ret) else None,
+        "std5_ret_at_trough": round(std5_ret_at_trough, 2) if pd.notna(std5_ret_at_trough) else None,
         "rsi14_at_trough": round(rsi14_at_trough, 2) if pd.notna(rsi14_at_trough) else None,
         "roc20_at_trough": round(roc20_at_trough, 2) if pd.notna(roc20_at_trough) else None,
         "days_to_trough": days_to_trough,

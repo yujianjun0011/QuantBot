@@ -56,6 +56,7 @@ def compute_features(df):
     df["ema200"] = df["close"].ewm(span=200, adjust=False).mean()
     df["deviation_pct"] = (df["close"] - df["ema200"]) / df["ema200"] * 100
     df["std5"] = df["close"].rolling(5).std()
+    df["std5_ret"] = df["close"].pct_change().rolling(5).std() * 100
     df["high_52w"] = df["high"].rolling(252, min_periods=1).max()
     df["dip_from_52w"] = (df["close"] - df["high_52w"]) / df["high_52w"] * 100
 
