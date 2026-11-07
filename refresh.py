@@ -1,7 +1,7 @@
 """
 QuantBot refresh pipeline
 Usage: python refresh.py
-Steps: Data fetch → Cluster synthesis → Indicator calculation
+Steps: Data fetch → Cluster synthesis → Indicator calculation → SG bank signals + dashboard
 """
 import os
 import sys
@@ -12,6 +12,7 @@ sys.path.insert(0, BASE_DIR)
 from skills.data_fetcher import init_db, load_symbols, populate_symbols, fetch_and_store_data
 from skills.cluster_synthesizer import synthesize_clusters
 from skills.indicator_calculator import process_technical_indicators
+from skills import signal_dashboard
 
 
 def main():
@@ -25,7 +26,7 @@ def main():
 
     # Step 1: Fetch latest market data
     print(f"\n{'='*50}")
-    print("  1/3 Fetching market data")
+    print("  1/4 Fetching market data")
     print(f"{'='*50}")
     conn = init_db(db_path)
     symbols_data = load_symbols(symbols_path)
@@ -35,15 +36,21 @@ def main():
 
     # Step 2: Synthesize virtual cluster indices
     print(f"\n{'='*50}")
-    print("  2/3 Synthesizing clusters")
+    print("  2/4 Synthesizing clusters")
     print(f"{'='*50}")
     synthesize_clusters(db_path)
 
     # Step 3: Calculate technical indicators
     print(f"\n{'='*50}")
-    print("  3/3 Computing indicators")
+    print("  3/4 Computing indicators")
     print(f"{'='*50}")
     process_technical_indicators(db_path, indicators_path)
+
+    # Step 4: SG bank weekly signals + dashboard
+    print(f"\n{'='*50}")
+    print("  4/4 SG bank signals + dashboard")
+    print(f"{'='*50}")
+    signal_dashboard.main()
 
     print(f"\n{'='*50}")
     print("  All steps completed.")

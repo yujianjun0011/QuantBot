@@ -19,6 +19,8 @@ def synthesize_clusters(db_path):
     }
     
     for market, cat, sub_cat in groups:
+        if market == 'macro_market':
+            continue
         if sub_cat:
             group_name = sub_cat
             cur.execute("SELECT ticker FROM symbols WHERE market=? AND category=? AND sub_category=?", (market, cat, sub_cat))

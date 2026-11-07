@@ -1,6 +1,7 @@
 {
   "us_market": {
     "benchmarks": [
+      "^IXIC",
       "SPY",
       "QQQ",
       "IWM"
@@ -122,6 +123,12 @@
       "0005.HK",
       "0939.HK",
       "1299.HK"
+    ]
+  },
+  "macro_market": {
+    "macro": [
+      "^VIX",
+      "^TNX"
     ]
   }
 }

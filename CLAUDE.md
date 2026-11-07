@@ -14,6 +14,13 @@ skills/
   cluster_synthesizer.py # Creates virtual cluster indices (V_*) from component averages
   indicator_calculator.py # Computes technical indicators per routing config
   custom_indicators.py  # Custom indicator implementations (BIAS EMA percentile)
+  zigzag.py             # Weekly 10% ZigZag pivots (labels for SG bank models)
+  pivot_labels.py       # Pivot-zone labels with known_date (no look-ahead)
+  weekly_features.py    # Weekly features, 3y rolling percentiles, VIX/STI/dividend yield
+  pivot_model.py        # Walk-forward logistic P(low)/P(high) + raw-feature P(crash)
+  signal_backtest.py    # Entry-rule / cooldown backtests (`py -m skills.signal_backtest [budget|relaxed]`)
+  bank_signals.py       # Live rule R4b + 13w cooldown → table weekly_signals
+  signal_dashboard.py   # output/sg_banks_signal_dashboard.html
 data/
   market_data.db        # SQLite: symbols, daily_prices, technical_indicators tables
 ```
@@ -40,5 +47,6 @@ python refresh.py
 
 ## Commands
 
-- `python refresh.py` — Full pipeline refresh
+- `python refresh.py` — Full pipeline refresh (ends with SG bank signals + dashboard)
+- `py -m skills.signal_dashboard` — Recompute SG bank signals and rebuild the dashboard only
 - Individual steps can be run via module imports from `skills/`
