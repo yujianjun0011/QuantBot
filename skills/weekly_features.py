@@ -21,6 +21,8 @@ PCT_MIN = 52
 DIV_LOOKBACK = (26, 4)
 DIV_NEAR = 0.03
 SWING_THRESHOLD = 0.10
+FACTOR_STEP = 1e-4  # smallest adj-factor change treated as a real dividend/split step
+TIE_TOL = 1e-5      # relative tolerance for ties in rolling percentiles
 
 FEATURES = [
     "rsi14", "dev_ma40", "roc4", "roc13", "dd_52w", "rise_52w",
@@ -46,6 +48,13 @@ def _load_daily(conn, ticker):
         conn, params=(ticker,), parse_dates=["date"],
     ).set_index("date")
     factor = (df["adj_close"] / df["close"]).fillna(1.0)
+    # Yahoo's factor carries ~1e-6 float noise that differs between downloads. Snap it to a
+    # piecewise-constant series that only steps on ex-dates, so exact ties (zero lower
+    # shadow, close at the weekly high, ...) survive and every download gives the same features.
+    if len(factor):
+        step = (factor / factor.shift(1) - 1).abs() > FACTOR_STEP
+        step.iloc[0] = True
+        factor = factor.where(step).ffill()
     df["close_raw"] = df["close"]
     df["factor"] = factor
     for c in ["open", "high", "low", "close"]:
@@ -84,10 +93,15 @@ def _rsi(close, n=14):
     return 100 - 100 / (1 + up / down)
 
 
+def _pct_rank(a):
+    """Rank of the last value among the earlier ones; ties within float noise count half."""
+    x, h = a[-1], a[:-1]
+    tol = TIE_TOL * max(1.0, abs(x))
+    return (h < x - tol).mean() + 0.5 * (np.abs(h - x) <= tol).mean()
+
+
 def _rolling_pct(s, window=PCT_WINDOW, min_periods=PCT_MIN):
-    return s.rolling(window, min_periods=min_periods).apply(
-        lambda a: (a[:-1] < a[-1]).mean() + 0.5 * (a[:-1] == a[-1]).mean(), raw=True
-    )
+    return s.rolling(window, min_periods=min_periods).apply(_pct_rank, raw=True)
 
 
 def _divergence(close, rsi, lookback=DIV_LOOKBACK, near=DIV_NEAR):
