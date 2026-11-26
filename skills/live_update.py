@@ -136,7 +136,9 @@ def export_log_csv(path, db_path=DB_PATH):
     with sqlite3.connect(db_path) as conn:
         _ensure_log(conn)
         df = pd.read_sql(f"SELECT {', '.join(LOG_COLS)} FROM signal_log ORDER BY week, ticker, kind", conn)
-    df.to_csv(path, index=False, encoding="utf-8", lineterminator="\n")
+    # Fixed float format: pandas' default repr differs between Windows and Linux in the last
+    # digit, which would rewrite every old row of this append-only file when platforms alternate.
+    df.to_csv(path, index=False, encoding="utf-8", lineterminator="\n", float_format="%.10g")
     return len(df)
 
 
