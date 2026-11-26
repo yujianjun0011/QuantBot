@@ -19,7 +19,8 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DB_PATH = os.path.join(BASE_DIR, "data", "market_data.db")
+# QUANTBOT_DB lets the cloud job use a fresh, slim database without touching this checkout.
+DB_PATH = os.environ.get("QUANTBOT_DB") or os.path.join(BASE_DIR, "data", "market_data.db")
 OUTPUT_DIR = os.path.join(BASE_DIR, "output")
 
 THRESHOLDS = [0.08, 0.10, 0.15]

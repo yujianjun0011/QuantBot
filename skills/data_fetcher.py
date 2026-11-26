@@ -1,6 +1,7 @@
 import os
 import json
 import sqlite3
+import time
 import yfinance as yf
 import pandas as pd
 from datetime import datetime, timedelta
@@ -18,6 +19,23 @@ def init_db(db_path):
             sub_category TEXT
         )
     ''')
+    ensure_price_table(conn)
+    cur.execute('''
+        CREATE TABLE IF NOT EXISTS technical_indicators (
+            date TEXT,
+            ticker TEXT,
+            indicator_name TEXT,
+            value REAL,
+            PRIMARY KEY (date, ticker, indicator_name)
+        )
+    ''')
+    conn.commit()
+    return conn
+
+
+def ensure_price_table(conn):
+    """Create daily_prices (with adj_close) if missing; safe on an existing database."""
+    cur = conn.cursor()
     cur.execute('''
         CREATE TABLE IF NOT EXISTS daily_prices (
             date TEXT,
@@ -34,17 +52,7 @@ def init_db(db_path):
     cols = {r[1] for r in cur.execute('PRAGMA table_info(daily_prices)')}
     if 'adj_close' not in cols:
         cur.execute('ALTER TABLE daily_prices ADD COLUMN adj_close REAL')
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS technical_indicators (
-            date TEXT,
-            ticker TEXT,
-            indicator_name TEXT,
-            value REAL,
-            PRIMARY KEY (date, ticker, indicator_name)
-        )
-    ''')
     conn.commit()
-    return conn
 
 def load_symbols(json_path):
     with open(json_path, 'r', encoding='utf-8') as f:
@@ -106,6 +114,9 @@ def _clean_bars(ticker, data):
     return data
 
 
+FETCH_RETRIES = 3
+
+
 def _fetch_range(cur, conn, ticker, start_date, end_date=None):
     """Fetch and store data for a ticker within a date range."""
     today = datetime.now().strftime('%Y-%m-%d')
@@ -119,7 +130,20 @@ def _fetch_range(cur, conn, ticker, start_date, end_date=None):
         kwargs = {"start": start_date, "auto_adjust": False}
         if end_date:
             kwargs["end"] = end_date
-        data = t_obj.history(**kwargs)
+        # Yahoo throttles cloud IPs now and then: retry errors, and empty answers for a
+        # range that must contain trading days.
+        expect_data = start_date <= (datetime.now() - timedelta(days=7)).strftime('%Y-%m-%d')
+        for attempt in range(FETCH_RETRIES):
+            try:
+                data = t_obj.history(**kwargs)
+                if not data.empty or not expect_data:
+                    break
+                print(f"  Empty response for {ticker} (attempt {attempt + 1})")
+            except Exception as e:
+                if attempt == FETCH_RETRIES - 1:
+                    raise
+                print(f"  Retrying {ticker} after error: {e}")
+            time.sleep(10 * (attempt + 1))
 
         if data.empty:
             return 0
@@ -167,9 +191,30 @@ def fetch_and_store_data(conn, tickers, base_start_date='2016-01-01'):
         if base_start_date < min_date:
             _fetch_range(cur, conn, ticker, base_start_date, end_date=min_date)
 
-        # Forward: fetch from latest existing date + 1 day onward
-        next_day = (datetime.strptime(max_date, '%Y-%m-%d') + timedelta(days=1)).strftime('%Y-%m-%d')
-        _fetch_range(cur, conn, ticker, next_day)
+        # Forward: re-fetch the last few stored days too, so a bar saved intraday (live
+        # update before the close) is overwritten by the final bar, and so a new
+        # dividend/split shows up as a changed adj_close/close factor on the overlap.
+        rows = cur.execute("SELECT date FROM daily_prices WHERE ticker=? ORDER BY date DESC LIMIT ?",
+                           (ticker, ADJ_CHECK_DAYS)).fetchall()
+        check_date = rows[-1][0]
+        old = _adj_factor(cur, ticker, check_date)
+        _fetch_range(cur, conn, ticker, check_date)
+        new = _adj_factor(cur, ticker, check_date)
+        if old and new and abs(new / old - 1) > 1e-4:
+            # Yahoo re-scales the whole adjusted history on each ex-date; rows stored
+            # earlier still carry the old factor, which would fake a drop at the seam.
+            print(f"  Adjustment factor changed for {ticker} ({old:.4f} -> {new:.4f}): "
+                  f"re-fetching full history")
+            _fetch_range(cur, conn, ticker, min_date)
+
+
+ADJ_CHECK_DAYS = 5
+
+
+def _adj_factor(cur, ticker, date):
+    row = cur.execute("SELECT adj_close / close FROM daily_prices WHERE ticker=? AND date=?",
+                      (ticker, date)).fetchone()
+    return row[0] if row and row[0] else None
 
 if __name__ == "__main__":
     base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

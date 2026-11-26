@@ -19,8 +19,15 @@ skills/
   weekly_features.py    # Weekly features, 3y rolling percentiles, VIX/STI/dividend yield
   pivot_model.py        # Walk-forward logistic P(low)/P(high) + raw-feature P(crash)
   signal_backtest.py    # Entry-rule / cooldown backtests (`py -m skills.signal_backtest [budget|relaxed]`)
-  bank_signals.py       # Live rule R4b + 13w cooldown → table weekly_signals
+  bank_signals.py       # Live rules (稳健版 = 进取版 + weekly reversal), 13w cooldown, optional 补仓 tranche → table weekly_signals
   signal_dashboard.py   # output/sg_banks_signal_dashboard.html
+  live_update.py        # Scheduled live refresh; Fridays → output/archive/ snapshot + append-only signal_log table
+scripts/
+  run_live_update.cmd   # Task Scheduler wrapper (QuantBot\SG banks intraday 1650 Mon-Fri, close Fri 1800 --close)
+.github/workflows/
+  sg-banks-live.yml     # Cloud copy of the live update (GitHub Actions, 16:40 SGT Mon-Fri + Fri 18:00 close);
+                        # fresh slim DB via QUANTBOT_DB, results committed to branch `live-data`
+                        # (signal_log.csv, archive/, latest.html); deps pinned in requirements-live.txt
 data/
   market_data.db        # SQLite: symbols, daily_prices, technical_indicators tables
 ```
@@ -49,4 +56,5 @@ python refresh.py
 
 - `python refresh.py` — Full pipeline refresh (ends with SG bank signals + dashboard)
 - `py -m skills.signal_dashboard` — Recompute SG bank signals and rebuild the dashboard only
+- `py -m skills.live_update [--close] [--archive|--no-archive] [--fix] [--backfill FRI]` — Live refresh (banks/STI/VIX/10Y only); archives + logs on Fridays; `--fix` logs a data-corrected rerun as kind `<kind>_fix` beside the original; `--backfill` logs a missed Friday as kind `close_late`; `--history-start`/`--log-csv` are for the cloud job
 - Individual steps can be run via module imports from `skills/`

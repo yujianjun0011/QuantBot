@@ -35,7 +35,8 @@ NEW_GROUPS = {
     "macro": ["vix_lvl", "vix_chg4", "tnx_chg13"],
 }
 ALL_FEATURES = FEATURES + [c for g in NEW_GROUPS.values() for c in g]
-EXTRA_FEATURES = ["vix_off_peak4", "div_yield"]
+PERSIST_FEATURES = ["down_streak", "down_ratio8", "wks_since_high52", "wks_below_ma40", "decel"]
+EXTRA_FEATURES = ["vix_off_peak4", "vix_off_peak20d", "div_yield", "close_loc", "lower_shadow"] + PERSIST_FEATURES
 
 
 def _load_daily(conn, ticker):
@@ -62,6 +63,12 @@ def _trailing_dividend_yield(daily, days=365, min_div=0.001):
     div = (c.shift(1) * frac).where(frac > min_div, 0.0).fillna(0.0)
     trailing = div.rolling(f"{days}D").sum()
     return trailing / c
+
+
+def _us_known(s):
+    s = s.dropna().copy()
+    s.index = s.index + pd.Timedelta(days=1)
+    return s
 
 
 def _to_weekly(daily):
@@ -121,8 +128,11 @@ def weekly_features(ticker, db_path=DB_PATH):
     with sqlite3.connect(db_path) as conn:
         daily = _load_daily(conn, ticker)
         bench = _load_daily(conn, BENCHMARK)
-        vix = _load_daily(conn, VIX)["close"]
-        tnx = _load_daily(conn, TNX)["close"]
+        # US closes land ~12h after the SGX close on the same date: a US close dated D
+        # is first known on SGX date D+1. Re-dating by one calendar day (rather than
+        # shifting one row) also holds intraday, before the next US row exists.
+        vix = _us_known(_load_daily(conn, VIX)["close"])
+        tnx = _us_known(_load_daily(conn, TNX)["close"])
 
     w = _to_weekly(daily)
     c = w["close"]
@@ -168,6 +178,18 @@ def weekly_features(ticker, db_path=DB_PATH):
     f["vix_chg4"] = vix_w / vix_w.shift(4) - 1
     f["tnx_chg13"] = tnx_w - tnx_w.shift(13)
     f["vix_off_peak4"] = vix_w / vix_w.rolling(4).max() - 1
+    vix_d = vix.dropna()
+    f["vix_off_peak20d"] = (vix_d / vix_d.rolling(20).max() - 1).resample("W-FRI").last().reindex(w.index).ffill()
+    down = (c < c.shift(1)).astype(int)
+    f["down_streak"] = down.groupby((down == 0).cumsum()).cumsum()
+    f["down_ratio8"] = down.rolling(8).mean()
+    f["wks_since_high52"] = c.rolling(52).apply(lambda a: len(a) - 1 - np.argmax(a), raw=True)
+    below = (c < c.rolling(40).mean()).astype(int)
+    f["wks_below_ma40"] = below.groupby((below == 0).cumsum()).cumsum()
+    f["decel"] = f["roc4"] - f["roc4"].shift(4)
+    rng = (w["high"] - w["low"]).replace(0, np.nan)
+    f["close_loc"] = (c - w["low"]) / rng
+    f["lower_shadow"] = (np.minimum(w["open"], c) - w["low"]) / rng
     f["div_yield"] = _trailing_dividend_yield(daily).resample("W-FRI").last().reindex(w.index)
 
     for col in ALL_FEATURES + EXTRA_FEATURES:
